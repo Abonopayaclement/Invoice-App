@@ -6,6 +6,7 @@ import {
   FilePenLine,
   WifiOff,
 } from 'lucide-react';
+import appLogoImg from './assets/images/invoice-app-logo.png';
 import { exportInvoiceToPdf } from './lib/pdfExport';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
@@ -365,9 +366,16 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('create')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer group"
           >
-            Invoice App
+            <img
+              src={appLogoImg}
+              alt="Invoice App logo"
+              className="w-8 h-8 rounded-lg border border-slate-200/80 shadow-2xs object-cover shrink-0"
+            />
+            <span className="font-display text-lg font-bold tracking-tight text-slate-900 group-hover:text-slate-700 transition-colors">
+              Invoice App
+            </span>
           </button>
 
           {!isOnline && (
