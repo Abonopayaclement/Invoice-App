@@ -1,0 +1,6 @@
+{
+  "name": "Ledgerline — Freelance Invoice Studio",
+  "description": "Freelance invoice generator and tracker with live print-ready preview, vector PDF export, and Draft, Sent, and Paid status management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

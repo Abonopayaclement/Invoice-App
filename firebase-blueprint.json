@@ -1,0 +1,347 @@
+{
+  "entities": {
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Default freelancer or studio identity and billing preferences stored per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated owner."
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Freelancer or studio display name."
+        },
+        "businessEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Billing contact email."
+        },
+        "businessPhone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional business phone number."
+        },
+        "businessAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Mailing or registered address."
+        },
+        "businessTaxId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Tax ID, EIN, or VAT registration number."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"],
+          "description": "Default currency code for new invoices."
+        },
+        "defaultTaxLabel": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Default tax label such as Tax, VAT, or GST."
+        },
+        "defaultTaxRate": {
+          "type": "number",
+          "description": "Default tax percentage from 0 to 100."
+        },
+        "defaultPaymentTerms": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Default payment terms label."
+        },
+        "defaultNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Default payment instructions or thank-you notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessName",
+        "businessEmail",
+        "businessPhone",
+        "businessAddress",
+        "businessTaxId",
+        "defaultCurrency",
+        "defaultTaxLabel",
+        "defaultTaxRate",
+        "defaultPaymentTerms",
+        "defaultNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "A freelance invoice record with client metadata, billing totals, and tracking status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the invoice owner."
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable invoice reference number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "sent", "paid"],
+          "description": "Lifecycle status of the invoice."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"],
+          "description": "ISO currency code."
+        },
+        "template": {
+          "type": "string",
+          "enum": ["swiss", "editorial", "mono"],
+          "description": "Print layout template style."
+        },
+        "issueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Invoice issue date in YYYY-MM-DD format."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Invoice due date in YYYY-MM-DD format."
+        },
+        "paymentTerms": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Payment terms description."
+        },
+        "fromName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Sender business or freelancer name."
+        },
+        "fromEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Sender email address."
+        },
+        "fromPhone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Sender phone number."
+        },
+        "fromAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Sender mailing address."
+        },
+        "fromTaxId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Sender tax identification number."
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Recipient contact full name."
+        },
+        "clientCompany": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Recipient company or organization."
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Recipient billing email."
+        },
+        "clientAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Recipient billing address."
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["percent", "fixed"],
+          "description": "Discount calculation mode."
+        },
+        "discountValue": {
+          "type": "number",
+          "description": "Discount rate or fixed amount."
+        },
+        "taxLabel": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Label displayed for tax line."
+        },
+        "taxRate": {
+          "type": "number",
+          "description": "Tax percentage between 0 and 100."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Sum of line item totals prior to discount and tax."
+        },
+        "discountAmount": {
+          "type": "number",
+          "description": "Calculated monetary discount."
+        },
+        "taxAmount": {
+          "type": "number",
+          "description": "Calculated monetary tax."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final invoice grand total."
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Count of line items in the subcollection."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Payment instructions and invoice footer notes."
+        },
+        "paidAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Date string when marked paid, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of invoice creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "invoiceNumber",
+        "status",
+        "currency",
+        "template",
+        "issueDate",
+        "dueDate",
+        "paymentTerms",
+        "fromName",
+        "fromEmail",
+        "fromPhone",
+        "fromAddress",
+        "fromTaxId",
+        "clientName",
+        "clientCompany",
+        "clientEmail",
+        "clientAddress",
+        "discountType",
+        "discountValue",
+        "taxLabel",
+        "taxRate",
+        "subtotal",
+        "discountAmount",
+        "taxAmount",
+        "total",
+        "itemCount",
+        "notes",
+        "paidAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvoiceItem": {
+      "title": "InvoiceItem",
+      "description": "An individual billable line item stored under an invoice subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the invoice owner."
+        },
+        "invoiceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent invoice document ID."
+        },
+        "position": {
+          "type": "number",
+          "description": "Zero-based display order of the line item."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Service or deliverable description."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Billable unit count or hours."
+        },
+        "rate": {
+          "type": "number",
+          "description": "Unit price or hourly rate."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of item creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last item update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "invoiceId",
+        "position",
+        "description",
+        "quantity",
+        "rate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/BusinessProfile" },
+      "description": "Private business identity and default billing settings owned strictly by {userId}."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Private freelance invoices owned strictly by {userId}."
+    },
+    "/users/{userId}/invoices/{invoiceId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/InvoiceItem" },
+      "description": "Line items belonging to a specific invoice under {userId}."
+    }
+  }
+}
