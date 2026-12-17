@@ -1,3 +1,5 @@
+import type { InvoiceThemeConfig } from './theme';
+
 export type InvoiceStatus = 'draft' | 'sent' | 'paid';
 export type CurrencyCode = 'GHS' | 'USD' | 'NGN' | 'EUR' | 'GBP';
 export type InvoiceTemplate = 'swiss' | 'editorial' | 'mono';
@@ -76,6 +78,7 @@ export interface BusinessProfile {
   defaultTaxRate: number;
   defaultPaymentTerms: string;
   defaultNotes: string;
+  defaultTheme?: InvoiceThemeConfig;
 }
 
 export interface InvoiceRecord {
@@ -84,6 +87,7 @@ export interface InvoiceRecord {
   status: InvoiceStatus;
   currency: CurrencyCode;
   template: InvoiceTemplate;
+  theme?: InvoiceThemeConfig;
   issueDate: string;
   includeDueDate: boolean;
   dueDate: string;
@@ -357,6 +361,7 @@ export function createBlankInvoice(
     status: 'draft',
     currency: normalizeCurrency(profile.defaultCurrency),
     template: 'swiss',
+    theme: profile.defaultTheme,
     issueDate,
     includeDueDate: true,
     dueDate,

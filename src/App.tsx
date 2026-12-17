@@ -11,6 +11,7 @@ import { exportInvoiceToPdf } from './lib/pdfExport';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
   BusinessProfile,
+  calculateInvoiceTotals,
   createBlankInvoice,
   createStarterSampleInvoices,
   DEFAULT_PROFILE,
@@ -22,18 +23,25 @@ import {
   InvoiceStatus,
   normalizeCurrency,
 } from './types/invoice';
+import {
+  buildLineItemsFromTheme,
+  InvoiceThemeConfig,
+  resolveInvoiceTheme,
+} from './types/theme';
 import { InvoiceEditor } from './components/InvoiceEditor';
 import { InvoiceTracker } from './components/InvoiceTracker';
 import { SavedInvoicesView } from './components/SavedInvoicesView';
 import { ShareInvoiceModal } from './components/ShareInvoiceModal';
 import { BusinessProfileModal } from './components/BusinessProfileModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { ThemeStudioModal } from './components/ThemeStudioModal';
 
 type ActiveTab = 'create' | 'tracker' | 'saved';
 
 const STORAGE_INVOICES_KEY = 'ledgerline_offline_invoices_v2';
 const STORAGE_PROFILE_KEY = 'ledgerline_offline_profile_v2';
 const STORAGE_LOGO_KEY = 'ledgerline_studio_logo_v1';
+const STORAGE_CUSTOM_THEMES_KEY = 'invoice_app_custom_themes_v1';
 
 function loadStoredProfile(): BusinessProfile {
   try {
@@ -79,6 +87,17 @@ function loadStoredLogo(): string | null {
   }
 }
 
+function loadStoredCustomThemes(): InvoiceThemeConfig[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_CUSTOM_THEMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [initialState] = useState(() => {
     const prof = loadStoredProfile();
@@ -96,10 +115,14 @@ export default function App() {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialState.invoices);
   const [activeInvoice, setActiveInvoice] = useState<InvoiceRecord>(initialState.activeInvoice);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(() => loadStoredLogo());
+  const [customThemes, setCustomThemes] = useState<InvoiceThemeConfig[]>(() =>
+    loadStoredCustomThemes()
+  );
 
   const [isDirty, setIsDirty] = useState(false);
   const [shareTarget, setShareTarget] = useState<InvoiceRecord | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: 'neutral' | 'success' | 'error' } | null>(
     null
   );
@@ -131,6 +154,15 @@ export default function App() {
       // Storage unavailable
     }
   }, [profile]);
+
+  // Persist user-created custom themes on-device
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_CUSTOM_THEMES_KEY, JSON.stringify(customThemes));
+    } catch {
+      // Storage unavailable
+    }
+  }, [customThemes]);
 
   const upsertInvoiceToList = useCallback((record: InvoiceRecord): InvoiceRecord => {
     const now = Date.now();
@@ -291,6 +323,65 @@ export default function App() {
     }
   };
 
+  const handleApplyTheme = (
+    theme: InvoiceThemeConfig,
+    options?: { loadSampleItems?: boolean; setAsDefault?: boolean }
+  ) => {
+    setActiveInvoice((prev) => {
+      const nextItems =
+        options?.loadSampleItems && theme.sampleItems && theme.sampleItems.length > 0
+          ? buildLineItemsFromTheme(theme)
+          : prev.items;
+      const nextNotes =
+        options?.loadSampleItems && theme.sampleNotes ? theme.sampleNotes : prev.notes;
+      const totals = calculateInvoiceTotals(
+        nextItems,
+        prev.discountType,
+        prev.discountValue,
+        prev.taxRate
+      );
+      return {
+        ...prev,
+        theme,
+        items: nextItems,
+        notes: nextNotes,
+        subtotal: totals.subtotal,
+        discountAmount: totals.discountAmount,
+        taxAmount: totals.taxAmount,
+        total: totals.total,
+        itemCount: nextItems.length,
+      };
+    });
+    setIsDirty(true);
+
+    if (options?.setAsDefault) {
+      setProfile((prev) => ({ ...prev, defaultTheme: theme }));
+    }
+
+    showToast(
+      options?.loadSampleItems
+        ? `Applied "${theme.name}" with sample items`
+        : `Applied "${theme.name}" theme`,
+      'success'
+    );
+  };
+
+  const handleSaveCustomTheme = (theme: InvoiceThemeConfig, setAsDefault: boolean) => {
+    setCustomThemes((prev) => {
+      const exists = prev.some((t) => t.id === theme.id);
+      return exists ? prev.map((t) => (t.id === theme.id ? theme : t)) : [theme, ...prev];
+    });
+    handleApplyTheme(theme, { setAsDefault });
+  };
+
+  const handleDeleteCustomTheme = (themeId: string) => {
+    setCustomThemes((prev) => prev.filter((t) => t.id !== themeId));
+    setProfile((prev) =>
+      prev.defaultTheme?.id === themeId ? { ...prev, defaultTheme: undefined } : prev
+    );
+    showToast('Deleted custom theme', 'neutral');
+  };
+
   const handleExportBackup = () => {
     const payload = {
       app: 'Invoice App',
@@ -298,6 +389,7 @@ export default function App() {
       exportedAt: new Date().toISOString(),
       profile,
       invoices,
+      customThemes,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -320,6 +412,9 @@ export default function App() {
           setInvoices(parsed.invoices);
           if (parsed.profile) {
             setProfile({ ...DEFAULT_PROFILE, ...parsed.profile });
+          }
+          if (Array.isArray(parsed.customThemes)) {
+            setCustomThemes(parsed.customThemes);
           }
           if (parsed.invoices[0]) {
             setActiveInvoice(parsed.invoices[0]);
@@ -447,6 +542,7 @@ export default function App() {
             onSave={handleSaveActiveInvoice}
             onNewBlank={handleCreateNewBlank}
             onOpenShare={handleOpenShareFromEditor}
+            onOpenThemes={() => setThemeModalOpen(true)}
             onUploadLogo={handleUploadLogo}
             onRemoveLogo={handleRemoveLogo}
           />
@@ -527,6 +623,19 @@ export default function App() {
           onExportBackup={handleExportBackup}
           onImportBackup={handleImportBackup}
           onClose={() => setProfileModalOpen(false)}
+        />
+      )}
+
+      {/* THEME STUDIO & INDUSTRY TEMPLATES MODAL */}
+      {themeModalOpen && (
+        <ThemeStudioModal
+          currentTheme={resolveInvoiceTheme(activeInvoice)}
+          defaultThemeId={profile.defaultTheme?.id}
+          customThemes={customThemes}
+          onApplyTheme={handleApplyTheme}
+          onSaveCustomTheme={handleSaveCustomTheme}
+          onDeleteCustomTheme={handleDeleteCustomTheme}
+          onClose={() => setThemeModalOpen(false)}
         />
       )}
 

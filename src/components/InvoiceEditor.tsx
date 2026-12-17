@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Copy,
   FilePlus2,
+  Palette,
   Plus,
   Printer,
   Save,
@@ -26,11 +27,11 @@ import {
   getTodayISO,
   InvoiceRecord,
   InvoiceStatus,
-  InvoiceTemplate,
   LineItem,
   PAYMENT_TERMS_OPTIONS,
   VALID_CURRENCIES,
 } from '../types/invoice';
+import { resolveInvoiceTheme } from '../types/theme';
 import { InvoicePreview } from './InvoicePreview';
 
 interface InvoiceEditorProps {
@@ -41,15 +42,10 @@ interface InvoiceEditorProps {
   onSave: () => void;
   onNewBlank: () => void;
   onOpenShare: () => void;
+  onOpenThemes: () => void;
   onUploadLogo: (file: File) => void;
   onRemoveLogo: () => void;
 }
-
-const TEMPLATE_OPTIONS: { id: InvoiceTemplate; label: string }[] = [
-  { id: 'swiss', label: 'Swiss' },
-  { id: 'editorial', label: 'Editorial' },
-  { id: 'mono', label: 'Mono' },
-];
 
 const STATUS_OPTIONS: { id: InvoiceStatus; label: string }[] = [
   { id: 'draft', label: 'Draft' },
@@ -65,11 +61,13 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   onSave,
   onNewBlank,
   onOpenShare,
+  onOpenThemes,
   onUploadLogo,
   onRemoveLogo,
 }) => {
   const [senderExpanded, setSenderExpanded] = useState(false);
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const activeTheme = resolveInvoiceTheme(invoice);
 
   const totals = calculateInvoiceTotals(
     invoice.items,
@@ -211,8 +209,21 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           </div>
         </div>
 
-        {/* New, Save, and Share */}
+        {/* Themes, New, Save, and Share */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onOpenThemes}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10"
+              style={{ backgroundColor: activeTheme.accentColor }}
+            />
+            <Palette className="w-3.5 h-3.5 text-slate-500" />
+            <span>Themes</span>
+          </button>
+
           <button
             type="button"
             onClick={onNewBlank}
@@ -881,30 +892,24 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           }`}
         >
           <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 bg-[#EFF1F5]/95 backdrop-blur-xs border-b border-slate-200/80">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Style
+                Theme
               </span>
-              <div
-                role="group"
-                aria-label="Invoice print style"
-                className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+              <button
+                type="button"
+                onClick={onOpenThemes}
+                className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:border-blue-400 hover:text-blue-700 transition-colors whitespace-nowrap cursor-pointer shadow-2xs"
               >
-                {TEMPLATE_OPTIONS.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => patchInvoice({ template: tpl.id })}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      invoice.template === tpl.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {tpl.label}
-                  </button>
-                ))}
-              </div>
+                <span
+                  className="w-3 h-3 rounded-full shrink-0 border border-black/10"
+                  style={{ backgroundColor: activeTheme.accentColor }}
+                />
+                <span className="truncate max-w-[160px]">{activeTheme.name}</span>
+                <span className="text-[11px] font-medium text-blue-600 pl-1 border-l border-slate-200">
+                  Change
+                </span>
+              </button>
             </div>
 
             <button
