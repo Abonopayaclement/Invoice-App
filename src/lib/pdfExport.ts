@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import {
+  APP_CREATOR_NAME,
   calculateInvoiceTotals,
   formatCurrencyForPdf,
   formatDisplayDate,
@@ -485,6 +486,41 @@ export function createInvoicePdfDocument(
     doc.setTextColor(...inkSubtle);
     const wrappedNotes = doc.splitTextToSize(invoice.notes.trim(), contentWidth);
     doc.text(wrappedNotes, marginX, y);
+  }
+
+  // Stamp subtle brand footer on every PDF page
+  const totalPages = doc.getNumberOfPages();
+  for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+    doc.setPage(pageNum);
+    const footerLineY = pageHeight - 40;
+    const footerTextY = pageHeight - 25;
+
+    doc.setDrawColor(...hairline);
+    doc.setLineWidth(0.5);
+    doc.line(marginX, footerLineY, rightX, footerLineY);
+
+    const prefix = 'Powered by Invoice App  |  ';
+    doc.setFont(bodyFont, 'normal');
+    doc.setFontSize(8.5);
+    const prefixWidth = doc.getTextWidth(prefix);
+
+    doc.setFont(bodyFont, 'bold');
+    doc.setFontSize(8.5);
+    const brandWidth = doc.getTextWidth(APP_CREATOR_NAME);
+
+    const totalFooterW = 10 + prefixWidth + brandWidth;
+    const startX = pageWidth / 2 - totalFooterW / 2;
+
+    doc.setFillColor(...accentRgb);
+    doc.circle(startX + 2.5, footerTextY - 2.5, 2.2, 'F');
+
+    doc.setFont(bodyFont, 'normal');
+    doc.setTextColor(...inkMuted);
+    doc.text(prefix, startX + 10, footerTextY);
+
+    doc.setFont(bodyFont, 'bold');
+    doc.setTextColor(...inkDark);
+    doc.text(APP_CREATOR_NAME, startX + 10 + prefixWidth, footerTextY);
   }
 
   return doc;

@@ -5,6 +5,9 @@ export type CurrencyCode = 'GHS' | 'USD' | 'NGN' | 'EUR' | 'GBP';
 export type InvoiceTemplate = 'swiss' | 'editorial' | 'mono';
 export type DiscountType = 'percent' | 'fixed';
 
+export const APP_CREATOR_NAME = 'HOLYSTARTECH';
+export const APP_BRAND_CREDIT = 'Powered by Invoice App · HOLYSTARTECH';
+
 export const VALID_CURRENCIES: CurrencyCode[] = ['GHS', 'USD', 'NGN', 'EUR', 'GBP'];
 export const VALID_STATUSES: InvoiceStatus[] = ['draft', 'sent', 'paid'];
 export const VALID_TEMPLATES: InvoiceTemplate[] = ['swiss', 'editorial', 'mono'];
@@ -319,6 +322,8 @@ export function buildInvoiceShareMessage(invoice: InvoiceRecord): string {
   if (invoice.fromName.trim()) {
     lines.push(`From: ${invoice.fromName.trim()}`);
   }
+
+  lines.push('', APP_BRAND_CREDIT);
 
   return lines.join('\n');
 }

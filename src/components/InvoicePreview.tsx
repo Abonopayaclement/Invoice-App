@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  APP_CREATOR_NAME,
   calculateInvoiceTotals,
   formatCurrency,
   formatDisplayDate,
@@ -466,7 +467,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
             </section>
           </div>
 
-          {/* Footer Notes */}
+          {/* Footer Notes & Brand Credit */}
           <footer className="mt-10 pt-6" style={{ borderTop: `1px solid ${p.border}` }}>
             {invoice.notes.trim() ? (
               <div>
@@ -489,6 +490,24 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                 your payment.
               </p>
             )}
+
+            <div
+              className="mt-6 pt-3.5 flex items-center justify-center gap-2 text-[10.5px] tracking-wide"
+              style={{ borderTop: `1px dashed ${p.border}`, color: p.textMuted }}
+            >
+              <span
+                aria-hidden="true"
+                className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: p.accent }}
+              />
+              <span>
+                Powered by <span className="font-semibold" style={{ color: p.textSubtle }}>Invoice App</span>
+                {' · '}
+                <span className="font-bold tracking-wider" style={{ color: p.text }}>
+                  {APP_CREATOR_NAME}
+                </span>
+              </span>
+            </div>
           </footer>
         </div>
       </article>

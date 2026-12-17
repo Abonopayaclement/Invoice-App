@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Download, Upload, X } from 'lucide-react';
+import { Check, Download, Palette, Upload, X } from 'lucide-react';
 import {
   BusinessProfile,
   CURRENCY_META,
@@ -8,11 +8,14 @@ import {
   PAYMENT_TERMS_OPTIONS,
   VALID_CURRENCIES,
 } from '../types/invoice';
+import { InvoiceThemeConfig } from '../types/theme';
 
 interface BusinessProfileModalProps {
   profile: BusinessProfile;
   logoDataUrl: string | null;
   invoiceCount: number;
+  currentTheme: InvoiceThemeConfig;
+  onOpenThemes: () => void;
   onSaveProfile: (next: BusinessProfile) => void;
   onUploadLogo: (file: File) => void;
   onRemoveLogo: () => void;
@@ -25,6 +28,8 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
   profile,
   logoDataUrl,
   invoiceCount,
+  currentTheme,
+  onOpenThemes,
   onSaveProfile,
   onUploadLogo,
   onRemoveLogo,
@@ -84,6 +89,29 @@ export const BusinessProfileModal: React.FC<BusinessProfileModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto">
+          {/* Invoice Themes */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Invoice themes</h3>
+              <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                <span>Current:</span>
+                <span
+                  className="inline-block w-2.5 h-2.5 rounded-full border border-black/10 shrink-0"
+                  style={{ backgroundColor: currentTheme.accentColor }}
+                />
+                <span className="font-medium text-slate-700">{currentTheme.name}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenThemes}
+              className="min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Palette className="w-3.5 h-3.5" />
+              Themes
+            </button>
+          </div>
+
           {/* Logo */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
             <div>

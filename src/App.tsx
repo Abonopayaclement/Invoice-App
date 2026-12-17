@@ -510,7 +510,7 @@ export default function App() {
               onClick={() => setActiveTab(tab.id)}
               aria-current={active ? 'page' : undefined}
               className={`relative min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                active ? 'text-blue-700' : 'text-slate-600 hover:text-slate-900'
+                active ? 'text-emerald-700' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {tab.icon}
@@ -523,7 +523,7 @@ export default function App() {
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 left-3 right-3 h-0.5 bg-blue-700 rounded-t-full"
+                  className="absolute bottom-0 left-3 right-3 h-0.5 bg-emerald-600 rounded-t-full"
                 />
               )}
             </button>
@@ -540,9 +540,7 @@ export default function App() {
             isDirty={isDirty}
             onChange={handleEditorChange}
             onSave={handleSaveActiveInvoice}
-            onNewBlank={handleCreateNewBlank}
             onOpenShare={handleOpenShareFromEditor}
-            onOpenThemes={() => setThemeModalOpen(true)}
             onUploadLogo={handleUploadLogo}
             onRemoveLogo={handleRemoveLogo}
           />
@@ -587,7 +585,7 @@ export default function App() {
               onClick={() => setActiveTab(tab.id)}
               aria-current={active ? 'page' : undefined}
               className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-                active ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                active ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               {tab.icon}
@@ -617,6 +615,11 @@ export default function App() {
           profile={profile}
           logoDataUrl={logoDataUrl}
           invoiceCount={invoices.length}
+          currentTheme={resolveInvoiceTheme(activeInvoice)}
+          onOpenThemes={() => {
+            setProfileModalOpen(false);
+            setThemeModalOpen(true);
+          }}
           onSaveProfile={handleSaveProfile}
           onUploadLogo={handleUploadLogo}
           onRemoveLogo={handleRemoveLogo}

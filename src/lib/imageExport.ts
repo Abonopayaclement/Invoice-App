@@ -1,4 +1,5 @@
 import {
+  APP_CREATOR_NAME,
   calculateInvoiceTotals,
   formatCurrency,
   formatDisplayDate,
@@ -120,7 +121,7 @@ async function renderInvoiceToPngBlob(
     : [];
   const notesBlockH = notesLines.length > 0 ? 110 + notesLines.length * 28 : 90;
 
-  const dynamicHeight = Math.max(1660, 780 + itemsTotalH + 280 + notesBlockH);
+  const dynamicHeight = Math.max(1700, 820 + itemsTotalH + 300 + notesBlockH);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -571,6 +572,35 @@ async function renderInvoiceToPngBlob(
       y
     );
   }
+
+  // Powered by Invoice App · HOLYSTARTECH Brand Footer Strip
+  const footerY = Math.max(y + 44, dynamicHeight - 78);
+  ctx.fillStyle = p.border;
+  ctx.fillRect(padX, footerY - 22, contentW, 1.5);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 17px ${bodyFont}`;
+  const creditPrefix = 'Powered by Invoice App · ';
+  const prefixW = ctx.measureText(creditPrefix).width;
+  ctx.font = `700 17px ${bodyFont}`;
+  const creatorW = ctx.measureText(APP_CREATOR_NAME).width;
+  const totalCreditW = 16 + prefixW + creatorW;
+  const creditStartX = width / 2 - totalCreditW / 2;
+
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.arc(creditStartX + 4, footerY + 6, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = p.textMuted;
+  ctx.font = `500 17px ${bodyFont}`;
+  ctx.fillText(creditPrefix, creditStartX + 16, footerY + 6);
+
+  ctx.fillStyle = p.text;
+  ctx.font = `700 17px ${bodyFont}`;
+  ctx.fillText(APP_CREATOR_NAME, creditStartX + 16 + prefixW, footerY + 6);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
