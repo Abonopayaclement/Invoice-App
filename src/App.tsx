@@ -13,7 +13,6 @@ import {
   BusinessProfile,
   calculateInvoiceTotals,
   createBlankInvoice,
-  createStarterSampleInvoices,
   DEFAULT_PROFILE,
   generateNextInvoiceNumber,
   generateSafeId,
@@ -58,12 +57,12 @@ function loadStoredProfile(): BusinessProfile {
   }
 }
 
-function loadStoredInvoices(profile: BusinessProfile): InvoiceRecord[] {
+function loadStoredInvoices(): InvoiceRecord[] {
   try {
     const raw =
       window.localStorage.getItem(STORAGE_INVOICES_KEY) ??
       window.localStorage.getItem('ledgerline_local_invoices_v1');
-    if (!raw) return createStarterSampleInvoices(profile);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       return parsed.map((item) => ({
@@ -73,9 +72,9 @@ function loadStoredInvoices(profile: BusinessProfile): InvoiceRecord[] {
         currency: normalizeCurrency(item?.currency),
       }));
     }
-    return createStarterSampleInvoices(profile);
+    return [];
   } catch {
-    return createStarterSampleInvoices(profile);
+    return [];
   }
 }
 
@@ -101,7 +100,7 @@ function loadStoredCustomThemes(): InvoiceThemeConfig[] {
 export default function App() {
   const [initialState] = useState(() => {
     const prof = loadStoredProfile();
-    const list = loadStoredInvoices(prof);
+    const list = loadStoredInvoices();
     return {
       profile: prof,
       invoices: list,

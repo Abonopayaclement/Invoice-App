@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
@@ -19,8 +21,8 @@ import {
   DiscountType,
   FIELD_LIMITS,
   formatCurrency,
+  formatMoneyNumber,
   generateSafeId,
-  getInvoiceDisplayName,
   getInvoiceFileName,
   getTodayISO,
   InvoiceRecord,
@@ -60,7 +62,6 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
 }) => {
   const [senderExpanded, setSenderExpanded] = useState(false);
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
-  const ledgerBodyRef = useRef<HTMLDivElement | null>(null);
   const itemInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const totals = calculateInvoiceTotals(
@@ -71,7 +72,8 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   );
 
   const fileNamePreview = getInvoiceFileName(invoice, 'pdf');
-  const customerDisplay = getInvoiceDisplayName(invoice);
+  const currencySymbol = CURRENCY_META[invoice.currency].symbol;
+  const isReceipt = invoice.status === 'paid';
 
   const patchInvoice = (partial: Partial<InvoiceRecord>) => {
     const next: InvoiceRecord = {
@@ -135,14 +137,20 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       rate: 0,
     };
     patchInvoice({ items: [...invoice.items, newItem] });
-    window.requestAnimationFrame(() => {
-      if (ledgerBodyRef.current) {
-        ledgerBodyRef.current.scrollTop = ledgerBodyRef.current.scrollHeight;
-      }
-      if (focusNew) {
+    if (focusNew) {
+      window.requestAnimationFrame(() => {
         itemInputRefs.current[newItem.id]?.focus();
-      }
-    });
+      });
+    }
+  };
+
+  const handleMoveItem = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= invoice.items.length) return;
+    const next = [...invoice.items];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    patchInvoice({ items: next });
   };
 
   const handleDuplicateItem = (item: LineItem) => {
@@ -197,7 +205,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           {isDirty ? (
             <>
               <Save className="w-4 h-4" />
-              Save Invoice
+              {isReceipt ? 'Save Receipt' : 'Save Invoice'}
             </>
           ) : (
             <>
@@ -213,7 +221,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.99] transition-all shadow-xs whitespace-nowrap cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
-          Share Invoice
+          {isReceipt ? 'Share Receipt' : 'Share Invoice'}
         </button>
       </div>
     </div>
@@ -259,59 +267,42 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           }`}
         >
           <div className="p-4 sm:p-6 space-y-4 max-w-2xl mx-auto pb-28 md:pb-10">
-            {/* Live Executive Invoice Summary Card */}
-            <div className="rounded-2xl bg-slate-900 text-white p-5 sm:p-6 shadow-sm space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-xs text-slate-400">
-                    <span>{invoice.invoiceNumber || 'INV-001'}</span>
-                    <span className="mx-1.5" aria-hidden="true">
-                      ·
-                    </span>
-                    <span>{invoice.currency}</span>
-                  </div>
-                  <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white mt-0.5 truncate">
-                    {customerDisplay}
-                  </h2>
+            {/* Clean Private Status Selector (Draft / Sent / Paid -> Receipt) */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-800">
+                  {isReceipt ? 'Paid · Issued as Receipt' : 'Tracking status'}
                 </div>
-
-                <div className="text-right shrink-0">
-                  <div className="text-[11px] text-slate-400">
-                    {invoice.status === 'paid' ? 'Total paid' : 'Total due'}
-                  </div>
-                  <div className="font-mono text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums tracking-tight mt-0.5">
-                    {formatCurrency(totals.total, invoice.currency)}
-                  </div>
-                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {isReceipt
+                    ? 'Private status — shown as a Receipt to your customer.'
+                    : 'Only visible to you — hidden on the invoice.'}
+                </p>
               </div>
-
-              <div className="flex items-center justify-between gap-3 pt-3.5 border-t border-white/10">
-                <span className="text-xs text-slate-400 whitespace-nowrap">Invoice status</span>
-                <div
-                  role="group"
-                  aria-label="Invoice status"
-                  className="inline-flex items-center gap-1 p-1 bg-white/8 rounded-xl shrink-0"
-                >
-                  {STATUS_OPTIONS.map((opt) => {
-                    const active = invoice.status === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => handleStatusChange(opt.id)}
-                        className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                          active
-                            ? opt.id === 'paid'
-                              ? 'bg-emerald-500 text-slate-950 shadow-xs'
-                              : 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div
+                role="group"
+                aria-label="Invoice status"
+                className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl shrink-0"
+              >
+                {STATUS_OPTIONS.map((opt) => {
+                  const active = invoice.status === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleStatusChange(opt.id)}
+                      className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                        active
+                          ? opt.id === 'paid'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -531,7 +522,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
               </div>
             </div>
 
-            {/* 03. Compact Ledger Items & Pricing Card */}
+            {/* 03. Original Stacked Items & Pricing Card */}
             <div className={sectionCard}>
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -539,7 +530,8 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                     03. Items &amp; Pricing
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    One sleek line per item — press Enter after price to add the next row fast.
+                    List each item or service below. Prices in{' '}
+                    <span className="font-mono font-semibold text-slate-700">{currencySymbol}</span>.
                   </p>
                 </div>
                 <span className="text-xs font-mono font-medium text-slate-500 tabular-nums whitespace-nowrap">
@@ -547,63 +539,94 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 </span>
               </div>
 
-              {/* Compact Scrollable Ledger Sheet (handles 20+ items without bloating the page) */}
-              <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
-                {/* Sticky Column Header */}
-                <div className="grid grid-cols-[minmax(0,1fr)_48px_76px_26px] sm:grid-cols-[22px_minmax(0,1fr)_52px_84px_76px_46px] gap-1.5 items-center px-2.5 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-                  <span className="hidden sm:block text-center">#</span>
-                  <span className="pl-1">Item / Service</span>
-                  <span className="text-right pr-1">Qty</span>
-                  <span className="text-right pr-1">
-                    Rate ({CURRENCY_META[invoice.currency].symbol})
-                  </span>
-                  <span className="hidden sm:block text-right pr-1">Total</span>
-                  <span className="sr-only">Actions</span>
+              {invoice.items.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-8 px-4 text-center text-xs text-slate-500">
+                  No line items yet. Click <strong className="text-slate-700">+ Add item</strong>{' '}
+                  below to get started.
                 </div>
+              ) : (
+                <div className="space-y-3">
+                  {invoice.items.map((item, idx) => {
+                    const qty = Math.max(0, Number(item.quantity) || 0);
+                    const rate = Math.max(0, Number(item.rate) || 0);
+                    const lineTotal = qty * rate;
 
-                {/* Scrollable Rows Body */}
-                <div
-                  ref={ledgerBodyRef}
-                  className="max-h-[340px] overflow-y-auto divide-y divide-slate-100"
-                >
-                  {invoice.items.length === 0 ? (
-                    <div className="py-7 px-4 text-center text-xs text-slate-400">
-                      No items yet. Click <strong className="text-slate-600">+ Add item</strong> below to start.
-                    </div>
-                  ) : (
-                    invoice.items.map((item, idx) => {
-                      const qty = Math.max(0, Number(item.quantity) || 0);
-                      const rate = Math.max(0, Number(item.rate) || 0);
-                      const lineTotal = qty * rate;
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5 sm:p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-600">
+                            Item {idx + 1}
+                          </span>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveItem(idx, -1)}
+                              disabled={idx === 0}
+                              title="Move up"
+                              aria-label={`Move item ${idx + 1} up`}
+                              className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-white rounded-lg disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveItem(idx, 1)}
+                              disabled={idx === invoice.items.length - 1}
+                              title="Move down"
+                              aria-label={`Move item ${idx + 1} down`}
+                              className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-white rounded-lg disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateItem(item)}
+                              title="Duplicate item"
+                              aria-label={`Duplicate item ${idx + 1}`}
+                              className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(item.id)}
+                              title="Remove item"
+                              aria-label={`Remove item ${idx + 1}`}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
 
-                      const cellInput =
-                        'w-full min-h-[34px] rounded-lg border border-transparent bg-transparent hover:bg-slate-100/70 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none px-1.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 transition-all';
+                        <div>
+                          <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                            Description
+                          </label>
+                          <input
+                            ref={(el) => {
+                              itemInputRefs.current[item.id] = el;
+                            }}
+                            type="text"
+                            value={item.description}
+                            maxLength={FIELD_LIMITS.itemDescription}
+                            onChange={(e) =>
+                              handleItemChange(item.id, 'description', e.target.value)
+                            }
+                            placeholder={`Item or service description`}
+                            aria-label={`Line item ${idx + 1} description`}
+                            className={inputBase}
+                          />
+                        </div>
 
-                      return (
-                        <div
-                          key={item.id}
-                          className="even:bg-slate-50/45 hover:bg-emerald-50/25 transition-colors px-2.5 py-1.5"
-                        >
-                          <div className="grid grid-cols-[minmax(0,1fr)_48px_76px_26px] sm:grid-cols-[22px_minmax(0,1fr)_52px_84px_76px_46px] gap-1.5 items-center">
-                            <span className="hidden sm:block text-center font-mono text-[11px] text-slate-400 tabular-nums">
-                              {idx + 1}
-                            </span>
-
-                            <input
-                              ref={(el) => {
-                                itemInputRefs.current[item.id] = el;
-                              }}
-                              type="text"
-                              value={item.description}
-                              maxLength={FIELD_LIMITS.itemDescription}
-                              onChange={(e) =>
-                                handleItemChange(item.id, 'description', e.target.value)
-                              }
-                              placeholder={`Item ${idx + 1} description`}
-                              aria-label={`Line item ${idx + 1} description`}
-                              className={`${cellInput} font-medium`}
-                            />
-
+                        <div className="grid grid-cols-12 gap-3">
+                          <div className="col-span-3">
+                            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                              Qty
+                            </label>
                             <input
                               type="number"
                               min="0"
@@ -614,9 +637,14 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                               }
                               placeholder="1"
                               aria-label={`Line item ${idx + 1} quantity`}
-                              className={`${cellInput} font-mono text-right tabular-nums`}
+                              className={`${inputBase} font-mono text-right tabular-nums px-2.5`}
                             />
+                          </div>
 
+                          <div className="col-span-5">
+                            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                              Rate ({currencySymbol})
+                            </label>
                             <input
                               type="number"
                               min="0"
@@ -631,64 +659,33 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                               }}
                               placeholder="0.00"
                               aria-label={`Line item ${idx + 1} rate`}
-                              className={`${cellInput} font-mono text-right tabular-nums`}
+                              className={`${inputBase} font-mono text-right tabular-nums px-3`}
                             />
-
-                            <div className="hidden sm:block text-right pr-1 font-mono text-xs font-semibold text-slate-900 tabular-nums truncate">
-                              {formatCurrency(lineTotal, invoice.currency)}
-                            </div>
-
-                            <div className="flex items-center justify-end gap-0.5">
-                              <button
-                                type="button"
-                                onClick={() => handleDuplicateItem(item)}
-                                title="Duplicate row"
-                                className="hidden sm:flex p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteItem(item.id)}
-                                title="Remove row"
-                                aria-label={`Remove item ${idx + 1}`}
-                                className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
                           </div>
 
-                          {/* Compact Mobile Total Hint when Qty > 1 */}
-                          {qty !== 1 && lineTotal > 0 && (
-                            <div className="sm:hidden flex justify-end pr-7 pt-0.5 text-[10.5px] font-mono text-slate-500 tabular-nums">
-                              = {formatCurrency(lineTotal, invoice.currency)}
+                          <div className="col-span-4">
+                            <label className="block text-xs font-medium text-slate-600 mb-1.5 text-right">
+                              Total ({currencySymbol})
+                            </label>
+                            <div className="min-h-[42px] rounded-xl border border-slate-200/80 bg-white px-3 flex items-center justify-end font-mono text-sm font-semibold text-slate-900 tabular-nums truncate">
+                              {formatMoneyNumber(lineTotal, invoice.currency)}
                             </div>
-                          )}
+                          </div>
                         </div>
-                      );
-                    })
-                  )}
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
 
-                {/* Integrated Ledger Action Strip */}
-                <div className="px-2.5 py-2 bg-slate-50/90 border-t border-slate-200 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add item
-                  </button>
-
-                  <span className="text-[11px] text-slate-500 truncate">
-                    {invoice.items.length > 6
-                      ? `Scroll inside list · ${invoice.items.length} items`
-                      : `Subtotal: ${formatCurrency(totals.subtotal, invoice.currency)}`}
-                  </span>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleAddItem(true)}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50/80 hover:bg-emerald-100/80 border border-dashed border-emerald-300 rounded-xl transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add line item
+              </button>
 
               {/* Discount & Tax Controls */}
               <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3.5">

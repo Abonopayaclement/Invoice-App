@@ -2,8 +2,11 @@ import { jsPDF } from 'jspdf';
 import {
   APP_CREATOR_NAME,
   calculateInvoiceTotals,
+  CURRENCY_META,
   formatCurrencyForPdf,
   formatDisplayDate,
+  formatMoneyNumber,
+  getInvoiceDocumentTitle,
   getInvoiceFileName,
   InvoiceRecord,
 } from '../types/invoice';
@@ -25,6 +28,8 @@ export function createInvoicePdfDocument(
 
   const theme = resolveInvoiceTheme(invoice);
   const p = getThemePalette(theme);
+  const isPaid = invoice.status === 'paid';
+  const currencyUnit = CURRENCY_META[invoice.currency].pdfPrefix.trim();
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -52,7 +57,6 @@ export function createInvoicePdfDocument(
   const surfaceRgb = hexToRgb(p.surface);
   const stripeRgb = hexToRgb(p.stripe);
   const hairline = hexToRgb(p.border);
-  const emerald: [number, number, number] = p.isDarkBg ? [52, 211, 153] : [21, 128, 61];
 
   const paintPageBackground = () => {
     if (p.bg !== '#FFFFFF') {
@@ -84,16 +88,7 @@ export function createInvoicePdfDocument(
   if (contactLine) senderLines.push(contactLine);
   if (invoice.fromTaxId) senderLines.push(invoice.fromTaxId);
 
-  const statusText =
-    invoice.status === 'paid'
-      ? invoice.paidAt
-        ? `PAID - ${formatDisplayDate(invoice.paidAt)}`
-        : 'PAID IN FULL'
-      : invoice.status === 'sent'
-        ? 'STATUS: SENT'
-        : 'DRAFT';
-
-  const docTitle = (theme.documentTitle || 'INVOICE').toUpperCase();
+  const docTitle = getInvoiceDocumentTitle(invoice.status, theme.documentTitle).toUpperCase();
 
   let y = 54;
 
@@ -148,15 +143,11 @@ export function createInvoicePdfDocument(
     doc.setFont(bodyFont, 'bold');
     doc.setFontSize(20);
     doc.setTextColor(...accentContrastRgb);
-    doc.text(docTitle, rightX, 42, { align: 'right' });
+    doc.text(docTitle, rightX, 44, { align: 'right' });
 
     doc.setFont(numFont, 'normal');
     doc.setFontSize(10.5);
-    doc.text(invoice.invoiceNumber || 'INV-001', rightX, 60, { align: 'right' });
-
-    doc.setFont(bodyFont, 'bold');
-    doc.setFontSize(9);
-    doc.text(statusText, rightX, 76, { align: 'right' });
+    doc.text(invoice.invoiceNumber || 'INV-001', rightX, 62, { align: 'right' });
 
     y = bannerHeight + 24;
   } else {
@@ -226,14 +217,9 @@ export function createInvoicePdfDocument(
     doc.setFont(numFont, 'normal');
     doc.setFontSize(10.5);
     doc.setTextColor(...inkSubtle);
-    doc.text(invoice.invoiceNumber || 'INV-001', rightX - innerPad, (isBoxed ? y + 2 : y) + 23, {
+    doc.text(invoice.invoiceNumber || 'INV-001', rightX - innerPad, (isBoxed ? y + 2 : y) + 25, {
       align: 'right',
     });
-
-    doc.setFont(bodyFont, invoice.status === 'paid' ? 'bold' : 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...(invoice.status === 'paid' ? emerald : inkMuted));
-    doc.text(statusText, rightX - innerPad, (isBoxed ? y + 2 : y) + 38, { align: 'right' });
 
     let senderY = leftHeaderY + 22;
     doc.setFont(bodyFont, 'normal');
@@ -246,7 +232,7 @@ export function createInvoicePdfDocument(
       senderY += wrapped.length * 13;
     });
 
-    y = Math.max(senderY + 18, y + 72);
+    y = Math.max(senderY + 18, y + 66);
 
     if (!isBoxed) {
       doc.setDrawColor(...hairline);
@@ -263,7 +249,7 @@ export function createInvoicePdfDocument(
   doc.setFont(bodyFont, 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...accentRgb);
-  doc.text('BILL TO', marginX, y);
+  doc.text(isPaid ? 'RECEIVED FROM' : 'BILL TO', marginX, y);
   y += 15;
 
   doc.setFont(bodyFont, 'bold');
@@ -301,7 +287,9 @@ export function createInvoicePdfDocument(
   const metaPairs: [string, string][] = [
     ['Issue Date', formatDisplayDate(invoice.issueDate)],
   ];
-  if (invoice.includeDueDate !== false && invoice.dueDate) {
+  if (isPaid && invoice.paidAt) {
+    metaPairs.push(['Date Paid', formatDisplayDate(invoice.paidAt)]);
+  } else if (!isPaid && invoice.includeDueDate !== false && invoice.dueDate) {
     metaPairs.push(
       ['Due Date', formatDisplayDate(invoice.dueDate)],
       ['Terms', invoice.paymentTerms || 'Net 15']
@@ -324,8 +312,8 @@ export function createInvoicePdfDocument(
   y = Math.max(y, rightMetaY) + 22;
 
   const colDescX = marginX;
-  const colQtyX = rightX - 195;
-  const colRateX = rightX - 102;
+  const colQtyX = rightX - 200;
+  const colRateX = rightX - 104;
   const colAmountX = rightX;
   const descMaxWidth = colQtyX - colDescX - 24;
 
@@ -346,8 +334,8 @@ export function createInvoicePdfDocument(
     doc.setTextColor(...inkSubtle);
     doc.text('DESCRIPTION', colDescX + 6, startY + 3);
     doc.text('QTY', colQtyX, startY + 3, { align: 'right' });
-    doc.text('RATE', colRateX, startY + 3, { align: 'right' });
-    doc.text('AMOUNT', colAmountX - 6, startY + 3, { align: 'right' });
+    doc.text(`RATE (${currencyUnit})`, colRateX, startY + 3, { align: 'right' });
+    doc.text(`TOTAL (${currencyUnit})`, colAmountX - 6, startY + 3, { align: 'right' });
     return startY + 26;
   };
 
@@ -384,11 +372,11 @@ export function createInvoicePdfDocument(
     doc.setFont(numFont, 'normal');
     doc.setTextColor(...inkSubtle);
     doc.text(String(qty), colQtyX, y, { align: 'right' });
-    doc.text(formatCurrencyForPdf(rate, invoice.currency), colRateX, y, { align: 'right' });
+    doc.text(formatMoneyNumber(rate, invoice.currency), colRateX, y, { align: 'right' });
 
     doc.setFont(numFont, 'bold');
     doc.setTextColor(...inkDark);
-    doc.text(formatCurrencyForPdf(lineTotal, invoice.currency), colAmountX - 6, y, {
+    doc.text(formatMoneyNumber(lineTotal, invoice.currency), colAmountX - 6, y, {
       align: 'right',
     });
 
@@ -439,24 +427,24 @@ export function createInvoicePdfDocument(
     y += isTotal ? 22 : 18;
   };
 
-  drawTotalRow('Subtotal', formatCurrencyForPdf(totals.subtotal, invoice.currency));
+  drawTotalRow('Subtotal', formatMoneyNumber(totals.subtotal, invoice.currency));
 
   if (totals.discountAmount > 0) {
     const discLabel =
       invoice.discountType === 'percent'
         ? `Discount (${invoice.discountValue}%)`
         : 'Discount';
-    drawTotalRow(discLabel, `-${formatCurrencyForPdf(totals.discountAmount, invoice.currency)}`);
+    drawTotalRow(discLabel, `-${formatMoneyNumber(totals.discountAmount, invoice.currency)}`);
   }
 
   if (invoice.taxRate > 0) {
     const taxTitle = `${invoice.taxLabel || 'Tax'} (${invoice.taxRate}%)`;
-    drawTotalRow(taxTitle, formatCurrencyForPdf(totals.taxAmount, invoice.currency));
+    drawTotalRow(taxTitle, formatMoneyNumber(totals.taxAmount, invoice.currency));
   }
 
   y += 4;
   drawTotalRow(
-    invoice.status === 'paid' ? 'Total Paid' : 'Total Due',
+    isPaid ? 'Total Paid' : 'Total Due',
     formatCurrencyForPdf(totals.total, invoice.currency),
     true,
     true

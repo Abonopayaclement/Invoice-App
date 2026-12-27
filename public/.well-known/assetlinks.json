@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "me.holystartech.invoice.twa",
+        "sha256_cert_fingerprints": ["48:A4:74:CA:DD:4D:80:92:59:E4:7C:E2:B6:60:C0:7B:97:5D:B2:31:41:9A:87:5A:17:6C:28:C0:E4:50:79:2D"]
+      }
+    }]

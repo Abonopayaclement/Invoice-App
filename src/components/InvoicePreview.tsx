@@ -2,9 +2,12 @@ import React from 'react';
 import {
   APP_CREATOR_NAME,
   calculateInvoiceTotals,
+  CURRENCY_META,
   formatCurrency,
   formatDisplayDate,
+  formatMoneyNumber,
   getInvoiceDisplayName,
+  getInvoiceDocumentTitle,
   InvoiceRecord,
   isInvoiceOverdue,
 } from '../types/invoice';
@@ -25,39 +28,16 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
 
   const theme = resolveInvoiceTheme(invoice);
   const p = getThemePalette(theme);
+  const isPaid = invoice.status === 'paid';
   const overdue = isInvoiceOverdue(invoice);
   const customerHeadline = getInvoiceDisplayName(invoice);
+  const docHeading = getInvoiceDocumentTitle(invoice.status, theme.documentTitle);
+  const currencySymbol = CURRENCY_META[invoice.currency].symbol;
 
   const isMono = theme.fontStyle === 'mono';
   const isClassic = theme.fontStyle === 'classic';
   const sheetFontClass = isMono ? 'font-mono' : isClassic ? 'font-serif' : '';
   const headingFontClass = isMono ? 'font-mono' : isClassic ? 'font-serif' : 'font-display';
-
-  const statusText =
-    invoice.status === 'paid'
-      ? invoice.paidAt
-        ? `Paid · ${formatDisplayDate(invoice.paidAt)}`
-        : 'Paid in full'
-      : overdue
-        ? 'Sent · Overdue'
-        : invoice.status === 'sent'
-          ? 'Sent · Awaiting payment'
-          : 'Draft';
-
-  const statusColor =
-    invoice.status === 'paid'
-      ? p.isDarkBg
-        ? '#34D399'
-        : '#15803D'
-      : overdue
-        ? p.isDarkBg
-          ? '#F87171'
-          : '#DC2626'
-        : invoice.status === 'sent'
-          ? p.isDarkBg
-            ? '#FBBF24'
-            : '#B45309'
-          : p.textMuted;
 
   const clientContactLine = [invoice.clientEmail.trim(), invoice.clientPhone.trim()]
     .filter(Boolean)
@@ -136,13 +116,10 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
 
             <div className="sm:text-right shrink-0">
               <div className={`text-2xl font-bold tracking-tight ${headingFontClass}`}>
-                {theme.documentTitle || 'Invoice'}
+                {docHeading}
               </div>
-              <div className="mt-1 text-sm font-mono font-medium opacity-90 tabular-nums">
+              <div className="mt-1.5 text-sm font-mono font-medium opacity-90 tabular-nums">
                 {invoice.invoiceNumber.trim() || 'INV-001'}
-              </div>
-              <div className="mt-2 inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-black/15">
-                {statusText}
               </div>
             </div>
           </header>
@@ -232,16 +209,13 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                       className={`text-2xl font-bold tracking-tight ${headingFontClass}`}
                       style={{ color: isEditorial ? p.text : p.accent }}
                     >
-                      {theme.documentTitle || 'Invoice'}
+                      {docHeading}
                     </div>
                     <div
-                      className="mt-1 text-sm font-mono font-medium tabular-nums"
+                      className="mt-1.5 text-sm font-mono font-medium tabular-nums"
                       style={{ color: p.textSubtle }}
                     >
                       {invoice.invoiceNumber.trim() || 'INV-001'}
-                    </div>
-                    <div className="mt-2 text-xs font-semibold" style={{ color: statusColor }}>
-                      {statusText}
                     </div>
                   </div>
                 </header>
@@ -258,7 +232,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                   className="text-[11px] font-semibold uppercase tracking-wide mb-2"
                   style={{ color: p.accent }}
                 >
-                  Bill to
+                  {isPaid ? 'Received from' : 'Bill to'}
                 </div>
                 <div className="text-sm font-semibold">{customerHeadline}</div>
                 {invoice.clientName.trim() && invoice.clientCompany.trim() && (
@@ -287,7 +261,15 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                     <dt style={{ color: p.textMuted }}>Issue date</dt>
                     <dd className="font-mono tabular-nums">{formatDisplayDate(invoice.issueDate)}</dd>
                   </div>
-                  {invoice.includeDueDate !== false && invoice.dueDate && (
+                  {isPaid && invoice.paidAt && (
+                    <div className="flex items-center justify-between gap-4">
+                      <dt style={{ color: p.textMuted }}>Date paid</dt>
+                      <dd className="font-mono tabular-nums">
+                        {formatDisplayDate(invoice.paidAt)}
+                      </dd>
+                    </div>
+                  )}
+                  {!isPaid && invoice.includeDueDate !== false && invoice.dueDate && (
                     <>
                       <div className="flex items-center justify-between gap-4">
                         <dt style={{ color: p.textMuted }}>Due date</dt>
@@ -309,7 +291,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                     style={{ borderTop: `1px solid ${p.border}` }}
                   >
                     <dt className="font-medium" style={{ color: p.textSubtle }}>
-                      {invoice.status === 'paid' ? 'Amount paid' : 'Balance due'}
+                      {isPaid ? 'Amount paid' : 'Balance due'}
                     </dt>
                     <dd
                       className="font-mono text-sm font-bold tabular-nums"
@@ -322,7 +304,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
               </div>
             </section>
 
-            {/* Line Items Table */}
+            {/* Line Items Table — Currency Symbol in Column Headers Only */}
             <section className="pt-6">
               <div
                 className={theme.tableStyle === 'bordered' ? 'rounded-lg overflow-hidden' : ''}
@@ -342,8 +324,12 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                     >
                       <th className="py-2.5 px-3 font-semibold">Description</th>
                       <th className="py-2.5 px-3 text-right font-semibold w-14">Qty</th>
-                      <th className="py-2.5 px-3 text-right font-semibold w-24">Rate</th>
-                      <th className="py-2.5 px-3 text-right font-semibold w-28">Amount</th>
+                      <th className="py-2.5 px-3 text-right font-semibold w-28 whitespace-nowrap">
+                        Rate ({currencySymbol})
+                      </th>
+                      <th className="py-2.5 px-3 text-right font-semibold w-32 whitespace-nowrap">
+                        Total ({currencySymbol})
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="text-xs">
@@ -354,7 +340,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                           className="py-8 text-center"
                           style={{ color: p.textMuted }}
                         >
-                          Add line items on the left to populate this invoice.
+                          Add line items on the left to populate this document.
                         </td>
                       </tr>
                     ) : (
@@ -395,10 +381,10 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                               className="py-3.5 px-3 text-right font-mono tabular-nums whitespace-nowrap"
                               style={{ color: p.textSubtle, ...cellBorder }}
                             >
-                              {formatCurrency(rate, invoice.currency)}
+                              {formatMoneyNumber(rate, invoice.currency)}
                             </td>
                             <td className="py-3.5 px-3 text-right font-mono font-medium tabular-nums whitespace-nowrap">
-                              {formatCurrency(lineAmount, invoice.currency)}
+                              {formatMoneyNumber(lineAmount, invoice.currency)}
                             </td>
                           </tr>
                         );
@@ -414,7 +400,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                   <div className="flex items-center justify-between" style={{ color: p.textSubtle }}>
                     <span>Subtotal</span>
                     <span className="font-mono tabular-nums" style={{ color: p.text }}>
-                      {formatCurrency(totals.subtotal, invoice.currency)}
+                      {formatMoneyNumber(totals.subtotal, invoice.currency)}
                     </span>
                   </div>
 
@@ -429,7 +415,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                           : 'Discount'}
                       </span>
                       <span className="font-mono tabular-nums" style={{ color: p.text }}>
-                        -{formatCurrency(totals.discountAmount, invoice.currency)}
+                        -{formatMoneyNumber(totals.discountAmount, invoice.currency)}
                       </span>
                     </div>
                   )}
@@ -443,7 +429,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                         {invoice.taxLabel.trim() || 'Tax'} ({invoice.taxRate}%)
                       </span>
                       <span className="font-mono tabular-nums" style={{ color: p.text }}>
-                        {formatCurrency(totals.taxAmount, invoice.currency)}
+                        {formatMoneyNumber(totals.taxAmount, invoice.currency)}
                       </span>
                     </div>
                   )}
@@ -453,7 +439,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
                     style={{ borderTop: `2px solid ${p.accent}` }}
                   >
                     <span className="text-sm font-semibold">
-                      {invoice.status === 'paid' ? 'Total paid' : 'Total due'}
+                      {isPaid ? 'Total paid' : 'Total due'}
                     </span>
                     <span
                       className="text-lg font-mono font-bold tabular-nums"
@@ -486,8 +472,8 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, logoDat
               </div>
             ) : (
               <p className="text-xs" style={{ color: p.textMuted }}>
-                Thank you for your business. Reference {invoice.invoiceNumber || 'this invoice'} with
-                your payment.
+                Thank you for your business. Reference {invoice.invoiceNumber || 'this document'} with
+                your records.
               </p>
             )}
 

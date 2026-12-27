@@ -69,47 +69,66 @@ export const ShareInvoiceModal: React.FC<ShareInvoiceModalProps> = ({
         canShare?: (data?: ShareData) => boolean;
       };
 
-      const shareTitle = `Invoice — ${customerName}`;
+      const isPaid = invoice.status === 'paid';
+      const shareTitle = `${isPaid ? 'Receipt' : 'Invoice'} — ${customerName}`;
       const shareText = buildInvoiceShareMessage(invoice);
 
-      // Native OS Share Sheet (shows WhatsApp, Bluetooth, Facebook, Quick Share, AirDrop, etc.)
-      if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
-        await nav.share({
-          title: shareTitle,
-          text: shareText,
-          files: [file],
-        });
-        maybeMarkSent();
-        onNotify(`Shared "${fileName}"`, 'success');
-        onClose();
-        return;
+      if (typeof nav.share === 'function') {
+        const canShareFileWithText =
+          typeof nav.canShare !== 'function' ||
+          nav.canShare({ files: [file], title: shareTitle, text: shareText });
+        const canShareFileOnly =
+          typeof nav.canShare !== 'function' || nav.canShare({ files: [file] });
+
+        if (canShareFileWithText) {
+          try {
+            await nav.share({
+              title: shareTitle,
+              text: shareText,
+              files: [file],
+            });
+            maybeMarkSent();
+            onNotify(`Shared "${fileName}"`, 'success');
+            onClose();
+            return;
+          } catch (firstErr) {
+            const errName = firstErr instanceof Error ? firstErr.name : '';
+            if (errName === 'AbortError') return;
+            // Some mobile browsers reject combining text + files; retry sharing the file directly
+            if (canShareFileOnly) {
+              await nav.share({
+                title: shareTitle,
+                files: [file],
+              });
+              maybeMarkSent();
+              onNotify(`Shared "${fileName}"`, 'success');
+              onClose();
+              return;
+            }
+            throw firstErr;
+          }
+        } else if (canShareFileOnly) {
+          await nav.share({
+            title: shareTitle,
+            files: [file],
+          });
+          maybeMarkSent();
+          onNotify(`Shared "${fileName}"`, 'success');
+          onClose();
+          return;
+        }
       }
 
-      // Browser without native file sharing (e.g. desktop preview): save file so user can send it directly
-      if (format === 'image') {
-        await exportInvoiceToImage(invoice, { logoDataUrl });
-      } else {
-        exportInvoiceToPdf(invoice, { logoDataUrl });
-      }
-      maybeMarkSent();
+      // Do NOT auto-download on Share click; let the user choose Save below if needed
       setFallbackNote(
-        `Your device's share popup isn't available in this browser view, so "${fileName}" was saved to your device. On your phone (or installed app), tapping Share opens WhatsApp, Bluetooth, Facebook, and all your apps directly.`
+        `Direct app sharing (WhatsApp, Bluetooth, Facebook, etc.) is blocked in this browser window. Open Invoice App directly in Chrome/Safari or your installed app to share directly, or use "${format === 'image' ? 'Save as Image' : 'Save as PDF'}" below.`
       );
-      onNotify(`Saved "${fileName}" to device`, 'success');
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
       if (name !== 'AbortError') {
-        if (format === 'image') {
-          await exportInvoiceToImage(invoice, { logoDataUrl });
-          setFallbackNote(
-            `Saved "${pngFileName}" to your device so you can share it on WhatsApp, Bluetooth, or any app.`
-          );
-        } else {
-          exportInvoiceToPdf(invoice, { logoDataUrl });
-          setFallbackNote(
-            `Saved "${pdfFileName}" to your device so you can share it on WhatsApp, Bluetooth, or any app.`
-          );
-        }
+        setFallbackNote(
+          `Direct app sharing couldn't open in this browser view. Open Invoice App directly in your phone browser or installed app, or use "${format === 'image' ? 'Save as Image' : 'Save as PDF'}" below.`
+        );
       }
     } finally {
       setBusyAction(null);

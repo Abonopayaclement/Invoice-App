@@ -223,6 +223,39 @@ export function formatCurrency(amount: number, currency: CurrencyCode = 'GHS'): 
 }
 
 /**
+ * Formats plain numeric money value without currency symbol (e.g. "3,500.00")
+ * used inside line-item rows when the currency symbol is shown in the column header.
+ */
+export function formatMoneyNumber(amount: number, currency: CurrencyCode = 'GHS'): string {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const normalized = normalizeCurrency(currency);
+  const meta = CURRENCY_META[normalized];
+  const formattedNumber = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: meta.decimals,
+    maximumFractionDigits: meta.decimals,
+  }).format(Math.abs(safeAmount));
+
+  const sign = safeAmount < 0 ? '-' : '';
+  return `${sign}${formattedNumber}`;
+}
+
+/**
+ * Resolves the document heading: switches automatically to "Receipt" when Paid.
+ */
+export function getInvoiceDocumentTitle(
+  status: InvoiceStatus,
+  themeDocumentTitle?: string
+): string {
+  const base = (themeDocumentTitle || 'Invoice').trim() || 'Invoice';
+  if (status === 'paid') {
+    if (/receipt/i.test(base)) return base;
+    if (/invoice/i.test(base)) return base.replace(/invoice/gi, 'Receipt');
+    return 'Receipt';
+  }
+  return base;
+}
+
+/**
  * Formats currency specifically for jsPDF standard fonts so GHS and NGN never render garbled glyphs.
  */
 export function formatCurrencyForPdf(amount: number, currency: CurrencyCode = 'GHS'): string {
@@ -308,38 +341,36 @@ export function buildInvoiceShareMessage(invoice: InvoiceRecord): string {
     invoice.taxRate
   );
 
+  const isPaid = invoice.status === 'paid';
   const refLine =
-    invoice.includeDueDate !== false && invoice.dueDate
+    !isPaid && invoice.includeDueDate !== false && invoice.dueDate
       ? `Ref: ${invoice.invoiceNumber || 'INV-001'} | Due: ${formatDisplayDate(invoice.dueDate)}`
       : `Ref: ${invoice.invoiceNumber || 'INV-001'}`;
 
   const lines: string[] = [
-    `Invoice for ${customer}`,
+    `${isPaid ? 'Receipt' : 'Invoice'} for ${customer}`,
     refLine,
-    `${invoice.status === 'paid' ? 'Total Paid' : 'Total Due'}: ${formatCurrency(totals.total, invoice.currency)}`,
+    `${isPaid ? 'Total Paid' : 'Total Due'}: ${formatCurrency(totals.total, invoice.currency)}`,
   ];
 
   if (invoice.fromName.trim()) {
     lines.push(`From: ${invoice.fromName.trim()}`);
   }
 
-  lines.push('', APP_BRAND_CREDIT);
-
   return lines.join('\n');
 }
 
 export const DEFAULT_PROFILE: BusinessProfile = {
-  businessName: 'Clara Vance Design Studio',
-  businessEmail: 'billing@claravance.studio',
-  businessPhone: '+233 24 555 0194',
-  businessAddress: '14 Oxford Street, Osu\nAccra, Ghana',
+  businessName: '',
+  businessEmail: '',
+  businessPhone: '',
+  businessAddress: '',
   businessTaxId: '',
   defaultCurrency: 'GHS',
   defaultTaxLabel: 'VAT',
   defaultTaxRate: 0,
   defaultPaymentTerms: 'Net 15',
-  defaultNotes:
-    'Payment due within terms via Mobile Money or bank transfer.\nPlease include your name or invoice reference with payment.',
+  defaultNotes: '',
 };
 
 export function createBlankInvoice(
@@ -352,9 +383,9 @@ export function createBlankInvoice(
   const items: LineItem[] = [
     {
       id: generateSafeId('item'),
-      description: 'Design & consulting services',
+      description: '',
       quantity: 1,
-      rate: 1500,
+      rate: 0,
     },
   ];
   const totals = calculateInvoiceTotals(items, 'percent', 0, profile.defaultTaxRate);
@@ -398,156 +429,3 @@ export function createBlankInvoice(
   };
 }
 
-export function createStarterSampleInvoices(profile: BusinessProfile): InvoiceRecord[] {
-  const today = getTodayISO();
-  const now = Date.now();
-  const year = new Date().getFullYear();
-
-  const buildSample = (
-    idx: number,
-    overrides: Partial<InvoiceRecord> & { items: LineItem[] }
-  ): InvoiceRecord => {
-    const discountType = overrides.discountType ?? 'percent';
-    const discountValue = overrides.discountValue ?? 0;
-    const taxRate = overrides.taxRate ?? profile.defaultTaxRate;
-    const totals = calculateInvoiceTotals(overrides.items, discountType, discountValue, taxRate);
-
-    return {
-      id: generateSafeId('inv'),
-      invoiceNumber: `INV-${year}-${String(idx).padStart(3, '0')}`,
-      status: 'draft',
-      currency: normalizeCurrency(overrides.currency ?? profile.defaultCurrency),
-      template: 'swiss',
-      issueDate: today,
-      includeDueDate: true,
-      dueDate: addDaysISO(today, 15),
-      paymentTerms: 'Net 15',
-      fromName: profile.businessName,
-      fromEmail: profile.businessEmail,
-      fromPhone: profile.businessPhone,
-      fromAddress: profile.businessAddress,
-      fromTaxId: profile.businessTaxId,
-      clientName: '',
-      clientCompany: '',
-      clientEmail: '',
-      clientPhone: '',
-      clientAddress: '',
-      discountType,
-      discountValue,
-      taxLabel: profile.defaultTaxLabel || 'VAT',
-      taxRate,
-      notes: profile.defaultNotes,
-      paidAt: '',
-      subtotal: totals.subtotal,
-      discountAmount: totals.discountAmount,
-      taxAmount: totals.taxAmount,
-      total: totals.total,
-      itemCount: overrides.items.length,
-      updatedAtMs: now - idx * 1000,
-      createdAtMs: now - idx * 1000,
-      ...overrides,
-    };
-  };
-
-  return [
-    buildSample(4, {
-      status: 'draft',
-      currency: 'GHS',
-      issueDate: today,
-      dueDate: addDaysISO(today, 15),
-      paymentTerms: 'Net 15',
-      clientName: 'Ama Mensah',
-      clientCompany: 'GoldCoast Retail Ltd.',
-      clientEmail: 'accounts@goldcoastretail.gh',
-      clientPhone: '+233 24 555 0142',
-      clientAddress: '28 Liberation Road, Airport Residential\nAccra, Ghana',
-      discountType: 'percent',
-      discountValue: 5,
-      taxRate: 0,
-      items: [
-        {
-          id: generateSafeId('item'),
-          description: 'Brand identity & logo package',
-          quantity: 1,
-          rate: 3500,
-        },
-        {
-          id: generateSafeId('item'),
-          description: 'Social media launch templates (12 designs)',
-          quantity: 12,
-          rate: 150,
-        },
-      ],
-    }),
-    buildSample(3, {
-      status: 'sent',
-      currency: 'USD',
-      issueDate: addDaysISO(today, -6),
-      dueDate: addDaysISO(today, 9),
-      paymentTerms: 'Net 15',
-      clientName: 'Marcus Holloway',
-      clientCompany: 'Northstar Labs',
-      clientEmail: 'finance@northstarlabs.io',
-      clientPhone: '+1 415 555 0188',
-      clientAddress: '740 Harrison Street\nSan Francisco, CA',
-      discountType: 'fixed',
-      discountValue: 100,
-      taxRate: 0,
-      items: [
-        {
-          id: generateSafeId('item'),
-          description: 'Website UI design & prototype',
-          quantity: 16,
-          rate: 85,
-        },
-      ],
-    }),
-    buildSample(2, {
-      status: 'sent',
-      currency: 'GHS',
-      issueDate: addDaysISO(today, -32),
-      dueDate: addDaysISO(today, -2),
-      paymentTerms: 'Net 30',
-      clientName: 'Kwame Boateng',
-      clientCompany: 'Kumasi Timber Exports',
-      clientEmail: 'kwame@kumasitimber.com',
-      clientPhone: '+233 50 555 0164',
-      clientAddress: '12 Adum Commercial Street\nKumasi, Ghana',
-      discountType: 'percent',
-      discountValue: 0,
-      taxRate: 0,
-      items: [
-        {
-          id: generateSafeId('item'),
-          description: 'Product catalog photography & layout',
-          quantity: 1,
-          rate: 4200,
-        },
-      ],
-    }),
-    buildSample(1, {
-      status: 'paid',
-      currency: 'GHS',
-      issueDate: addDaysISO(today, -45),
-      dueDate: addDaysISO(today, -15),
-      paidAt: addDaysISO(today, -18),
-      paymentTerms: 'Net 30',
-      clientName: 'Chidi Okafor',
-      clientCompany: 'Lagos Craft Collective',
-      clientEmail: 'chidi@lagoscraft.ng',
-      clientPhone: '+234 803 555 0131',
-      clientAddress: '19 Admiralty Way, Lekki Phase 1\nLagos, Nigeria',
-      discountType: 'percent',
-      discountValue: 0,
-      taxRate: 0,
-      items: [
-        {
-          id: generateSafeId('item'),
-          description: 'E-commerce storefront setup & customization',
-          quantity: 1,
-          rate: 6500,
-        },
-      ],
-    }),
-  ];
-}

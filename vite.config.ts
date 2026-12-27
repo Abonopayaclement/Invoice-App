@@ -53,7 +53,13 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/node_modules/**/*', '.well-known/**/*'],
+          navigateFallbackDenylist: [/^\/\.well-known\//],
           runtimeCaching: [
+            {
+              urlPattern: ({url}) => url.pathname.startsWith('/.well-known/'),
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -104,6 +110,13 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+
+          // Guarantee /.well-known/assetlinks.json is copied into dist/ for TWA verification.
+          const srcWellKnown = path.resolve(__dirname, 'public/.well-known');
+          const distWellKnown = path.resolve(distDir, '.well-known');
+          if (fs.existsSync(distDir) && fs.existsSync(srcWellKnown)) {
+            fs.cpSync(srcWellKnown, distWellKnown, {recursive: true, force: true});
           }
         },
       },
